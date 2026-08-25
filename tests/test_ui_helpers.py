@@ -5,6 +5,10 @@
 """
 import pytest
 import numpy as np
+
+# CI 轻量环境不装 PyQt6：整个文件跳过而非收集失败
+pytest.importorskip("PyQt6")
+
 from ui.styles.tokens import DARK_THEME_TOKENS, LIGHT_THEME_TOKENS
 from ui.styles.theme_manager import ThemeManager
 from ui.commands.lrc_commands import WordTimestampCommand, BatchTimeShiftCommand, BatchLineShiftCommand

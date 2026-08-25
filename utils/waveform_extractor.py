@@ -11,7 +11,9 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 # 内存缓存：(file_path, mtime, samples_per_second) -> (peaks_array, duration_seconds)
+# 依插入序实现简易 LRU，防止长期运行时随歌曲切换无限增长
 _CACHE: Dict[Tuple[str, float, int], Tuple[np.ndarray, float]] = {}
+_MAX_CACHE_ENTRIES = 8
 
 def extract_waveform_peaks(
     audio_path: str,
@@ -39,7 +41,10 @@ def extract_waveform_peaks(
 
     cache_key = (os.path.abspath(audio_path), mtime, samples_per_second)
     if cache_key in _CACHE:
-        return _CACHE[cache_key]
+        # 移到末尾以维持 LRU 语义
+        cached = _CACHE.pop(cache_key)
+        _CACHE[cache_key] = cached
+        return cached
 
     peaks, duration = _extract_via_av(audio_path, samples_per_second)
     if peaks is None or len(peaks) == 0:
@@ -50,6 +55,8 @@ def extract_waveform_peaks(
         duration = 0.0
 
     _CACHE[cache_key] = (peaks, duration)
+    while len(_CACHE) > _MAX_CACHE_ENTRIES:
+        del _CACHE[next(iter(_CACHE))]
     return peaks, duration
 
 
@@ -60,11 +67,11 @@ def _extract_via_av(audio_path: str, samples_per_second: int) -> Tuple[Optional[
     except ImportError:
         return None, 0.0
 
+    container = None
     try:
         container = av.open(audio_path)
         stream = next((s for s in container.streams if s.type == 'audio'), None)
         if not stream:
-            container.close()
             return None, 0.0
 
         sample_rate = stream.codec_context.sample_rate or 44100
@@ -132,8 +139,6 @@ def _extract_via_av(audio_path: str, samples_per_second: int) -> Tuple[Optional[
                 else:
                     peak_list.append(float(full_buf.max()))
 
-        container.close()
-
         duration = total_samples / float(sample_rate) if sample_rate > 0 else 0.0
         if not peak_list:
             return np.zeros(0, dtype=np.float32), duration
@@ -150,6 +155,13 @@ def _extract_via_av(audio_path: str, samples_per_second: int) -> Tuple[Optional[
     except Exception as e:
         logger.warning("Failed to extract waveform peaks via av from %s: %s", audio_path, e)
         return None, 0.0
+    finally:
+        # 解码中途异常时也必须关闭容器，避免文件句柄泄漏
+        if container is not None:
+            try:
+                container.close()
+            except Exception:
+                pass
 
 
 def _extract_via_wave(audio_path: str, samples_per_second: int) -> Tuple[Optional[np.ndarray], float]:

@@ -1,6 +1,7 @@
 # REATK: 基于Whisper的逐字歌词生成器
 
 一个功能强大的Python桌面应用程序，利用OpenAI Whisper模型将已有行时间轴的歌词转换为精确的逐字歌词。REATK旨在简化歌词制作流程，为卡拉OK爱好者和歌词创作者提供高效工具。
+目前进入正常维护阶段，如有bug反馈，可加QQ群反馈：1106262844
 
 ## 主要功能
 
@@ -43,7 +44,7 @@ python main.py
 ### 开发与测试
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -r requirements-test.txt
 python -m pytest tests -q
 ```
 

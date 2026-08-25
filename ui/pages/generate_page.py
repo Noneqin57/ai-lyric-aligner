@@ -210,14 +210,15 @@ class GeneratePage(QWidget):
         m_box.setSpacing(4)
         m_box.addWidget(CaptionLabel("Whisper 模型"))
         self.model_combo = ComboBox(self)
-        self.model_combo.addItems([
-            "large-v2 (精细打轴·推荐)",
-            "large-v3",
-            "medium (日常首选)",
-            "small (轻快)",
-            "base",
-            "tiny"
-        ])
+        for code, name in [
+            ("large-v2", "large-v2 (精细打轴·推荐)"),
+            ("large-v3", "large-v3"),
+            ("medium", "medium (日常首选)"),
+            ("small", "small (轻快)"),
+            ("base", "base"),
+            ("tiny", "tiny"),
+        ]:
+            self.model_combo.addItem(name, userData=code)
         m_box.addWidget(self.model_combo)
         lay.addLayout(m_box, 2)
 
@@ -432,12 +433,7 @@ class GeneratePage(QWidget):
         enable_vocal_sep = self.sw_vocal_sep.isChecked()
         vocal_model = self.vocal_combo.currentData() or DEFAULT_VOCAL_MODEL
 
-        model_text = self.model_combo.currentText()
-        model_size = "large-v2"
-        for candidate in ["large-v3", "large-v2", "medium", "small", "base", "tiny"]:
-            if candidate in model_text:
-                model_size = candidate
-                break
+        model_size = self.model_combo.currentData() or "large-v2"
 
         lang = self.lang_combo.currentData() or "ja"
         offset = self.offset_spin.value()

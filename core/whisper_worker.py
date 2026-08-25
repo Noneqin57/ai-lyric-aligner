@@ -87,28 +87,38 @@ def daemon_worker(input_queue: Queue, result_queue: Queue, progress_queue: Queue
     logger.info("Daemon worker process started, waiting for tasks...")
     
     while True:
+        task_active = False
         try:
             task = input_queue.get()
-            
+
             if task == "EXIT":
                 logger.info("Received EXIT signal. Shutting down daemon.")
                 _model_cache.clear(force=True)
                 break
-                
+
             if isinstance(task, WorkerArgs):
                 logger.info("Received new task.")
                 stop_event.clear()
-                
-                # 执行任务
+                task_active = True
+
+                # 执行任务（内部已捕获任务级异常并产出结果）
                 run_inference_task(task, result_queue, progress_queue, stop_event)
-                
+                task_active = False
+
                 # 任务结束后进行轻量级清理，但保留模型
                 gc.collect()
                 if torch.cuda.is_available():
                     torch.cuda.empty_cache()
-                    
+
         except Exception as e:
             logger.error(f"Daemon loop error: {traceback.format_exc()}")
+            # 任务中断且未产出任何结果时通知主进程，避免 UI 永久等待
+            if task_active:
+                try:
+                    result_queue.put(("error", f"后台推理进程内部错误: {e}"))
+                except Exception:
+                    logger.exception("Failed to notify main process of daemon task failure")
+                task_active = False
             # 防止死循环，稍作休眠
             # time 已在模块顶部导入
             time.sleep(1)

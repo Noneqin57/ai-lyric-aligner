@@ -128,6 +128,16 @@ class LyricsGenApp(FluentWindow):
         theme_manager.set_theme(theme_name)
 
     def start_task(self, task_data: dict):
+        if self.is_running_task:
+            InfoBar.warning(
+                title="任务运行中",
+                content="当前已有任务正在处理，请等待完成或先停止。",
+                parent=self,
+                position=InfoBarPosition.TOP_RIGHT,
+                duration=3000
+            )
+            return
+
         audio_path = task_data["audio_path"]
         model_size = task_data["model_size"]
         lang_code = task_data["language"]
@@ -205,7 +215,11 @@ class LyricsGenApp(FluentWindow):
         self.init_worker()
         self.task_queue.put(args)
 
-        self.check_timer = QTimer()
+        # 防御：正常流程 cleanup_worker 已停掉旧 timer，此处兜底清理，避免孤儿 timer 继续触发
+        if self.check_timer:
+            self.check_timer.stop()
+            self.check_timer = None
+        self.check_timer = QTimer(self)
         self.check_timer.timeout.connect(self.check_queue)
         self.check_timer.start(int(TIMEOUT_CHECK_INTERVAL * 1000))
 
@@ -218,7 +232,7 @@ class LyricsGenApp(FluentWindow):
         )
 
     def stop_task(self):
-        if self.stop_event:
+        if self.is_running_task:
             self.generate_page.status_lbl.setText("正在请求停止推理...")
             self.stop_event.set()
 

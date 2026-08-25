@@ -18,6 +18,15 @@ except ImportError:
     torch = None
     torchaudio = None
 
+# 无 torch 环境（如 CI 轻量测试）下模块必须可导入：装饰器退化为 no-op
+if torch is None:
+    def _inference_mode():
+        def _decorator(func):
+            return func
+        return _decorator
+else:
+    _inference_mode = torch.inference_mode
+
 try:
     import pypinyin
 except ImportError:
@@ -222,7 +231,7 @@ class CTCAligner:
         global _ctc_model_cache
         _ctc_model_cache.clear()
 
-    @torch.inference_mode()
+    @_inference_mode()
     def align_audio_segment(
         self,
         waveform_slice: Any,
