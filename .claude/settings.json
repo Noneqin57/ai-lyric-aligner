@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.venv/Scripts/python.exe -m pytest --version)",
+      "Bash(py -0p)",
+      "Bash(py -3.10 -m pytest tests -q --color=no)",
+      "Bash(py -3.10 -m pytest tests/test_worker_policy.py -q --color=no)",
+      "Bash(py -3.10 -m pytest \"tests/test_lrc_parser.py::test_parse_lrc_basic\" -q --color=no)",
+      "Bash(py -3.10 -m pytest tests --collect-only -q --color=no)",
+      "Bash(grep -E \"^tests/.*: [0-9]+$\")",
+      "Bash(py -3.10 -m pytest tests --color=no)",
+      "Bash(py -3.10 -m pytest \"tests/test_lrc_aligner_basic.py::test_force_calibration_applies_when_gap_exceeds_threshold\" --color=no)",
+      "Bash(echo \"--- core never imports ui: exit $? ---\")",
+      "Bash(py -3.10 -m pytest \"tests/test_lrc_aligner_basic.py::test_perfect_match_fills_word_timestamps\" --color=no)",
+      "Bash(git check-ignore *)",
+      "WebSearch",
+      "WebFetch(domain:github.com)",
+    ]
+  }
+}

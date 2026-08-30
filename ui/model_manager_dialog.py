@@ -12,7 +12,8 @@ class ModelManagerDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("模型管理 - AutoKaraoke")
         self.resize(900, 580)
-        
+        self.setMinimumSize(600, 350)
+
         lay = QVBoxLayout(self)
         lay.setContentsMargins(12, 12, 12, 12)
         lay.setSpacing(10)

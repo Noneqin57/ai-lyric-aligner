@@ -8,15 +8,28 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QColor
 
+logger = logging.getLogger(__name__)
+
 try:
-    from qfluentwidgets import setTheme, Theme, setCustomThemeColor, ThemeColor
+    # 注意：qfluentwidgets 1.11.x 没有 setCustomThemeColor，正确的 API 是
+    # setThemeColor（单参数）。此处曾误写为 setCustomThemeColor，导致本 try
+    # 恒抛 ImportError、HAS_FLUENT 恒为 False，下面整个 Fluent 主题注入块
+    # 从未执行过——主题只靠 QSS 那一层生效。
+    # 这里只导入真正用到的符号，避免再次因某个未使用的名字连累 HAS_FLUENT。
+    from qfluentwidgets import setTheme, Theme, setThemeColor, isDarkTheme
     HAS_FLUENT = True
-except ImportError:
+except ImportError as exc:
+    # 绝不静默：一旦失败，Fluent 主题注入整块跳过、界面只剩 QSS，
+    # 且 is_dark() 的 "auto" 分支会退化为恒返回暗色。上一次踩坑之所以
+    # 长期无人察觉，正是因为这里什么都不记。
     HAS_FLUENT = False
+    logger.warning(
+        "qfluentwidgets 主题 API 导入失败，Fluent 主题注入已禁用（仅 QSS 生效）：%s",
+        exc,
+    )
 
 from ui.styles.tokens import DARK_THEME_TOKENS, LIGHT_THEME_TOKENS
 
-logger = logging.getLogger(__name__)
 
 class ThemeManager(QObject):
     theme_changed = pyqtSignal(str) # 'dark', 'light', 'auto'
@@ -37,9 +50,24 @@ class ThemeManager(QObject):
         return self._accent_color
 
     def is_dark(self) -> bool:
+        """自绘部分该用哪套 token。
+
+        'auto' 必须跟随系统解析，不能一律当 dark：apply_to_app() 给
+        QFluentWidgets 的是真正的 Theme.AUTO，若这里返回 True，浅色系统下
+        会出现 Fluent 控件是亮的、而波形/行高亮/字卡是暗的割裂。
+        setTheme(Theme.AUTO) 已把 qconfig.theme 解析成实际的 LIGHT/DARK，
+        直接复用它的结果即可保证两边一致。
+        """
         if self._current_theme == "light":
             return False
-        return True # dark or auto fallback
+        if self._current_theme == "auto":
+            if HAS_FLUENT:
+                try:
+                    return bool(isDarkTheme())
+                except Exception:
+                    return True
+            return True  # 无 qfluentwidgets 时无从判断系统色，退回 dark
+        return True
 
     def get_tokens(self) -> dict:
         return DARK_THEME_TOKENS if self.is_dark() else LIGHT_THEME_TOKENS
@@ -65,7 +93,7 @@ class ThemeManager(QObject):
         # 1. 注入 QFluentWidgets 主题引擎
         if HAS_FLUENT:
             try:
-                setCustomThemeColor(self._accent_color, self._accent_color)
+                setThemeColor(self._accent_color)
                 if self._current_theme == "dark":
                     setTheme(Theme.DARK)
                 elif self._current_theme == "light":

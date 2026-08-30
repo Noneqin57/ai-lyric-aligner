@@ -11,7 +11,7 @@ from typing import Any, Dict, List
 
 import difflib
 
-from config import MIN_DURATION
+from config import MIN_DURATION, WORD_TOKEN_PATTERN
 from core.lrc_parser import LrcParser
 from utils.logger_v2 import setup_logger
 from utils.time_utils import format_time
@@ -414,10 +414,7 @@ class LrcAligner:
     def _tokenize_line(self, line):
         """分词函数，将行文本拆分为 token。"""
         tokens = []
-        token_iter = re.finditer(
-            r"([a-zA-Z0-9']+|[\u4e00-\u9fa5\u3040-\u309f\u30a0-\u30ff])",
-            line,
-        )
+        token_iter = WORD_TOKEN_PATTERN.finditer(line)
         last_end_idx = 0
         for match in token_iter:
             pre_text = line[last_end_idx:match.start()].replace("\n", "")

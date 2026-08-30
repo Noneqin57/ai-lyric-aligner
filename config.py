@@ -4,6 +4,7 @@
 import logging
 import os
 import json
+import re
 from threading import Lock
 from typing import Any
 
@@ -12,9 +13,16 @@ logger = logging.getLogger(__name__)
 
 # 常量配置
 MIN_DURATION = 0.06  # 最小时间间隔（秒）
-SEARCH_WINDOW = 20   # 搜索窗口大小
 TIMEOUT_CHECK_INTERVAL = 0.5  # 超时检查间隔（秒）
 CALIBRATION_THRESHOLD = 1.5  # 强制校准触发阈值（秒）
+
+# 逐字分词正则：英文/数字保留整词，CJK 汉字与日文假名逐字切分。
+# lrc_aligner_v2 与 ctc_aligner 必须共用同一套切分规则——两者若不一致，
+# 「字 → 音素」映射会整体错位并静默丢字，故在此集中定义并预编译，
+# 不要在各模块内重复字面量。
+WORD_TOKEN_PATTERN = re.compile(
+    r"([a-zA-Z0-9']+|[\u4e00-\u9fa5\u3040-\u309f\u30a0-\u30ff])"
+)
 
 # 对齐引擎列表
 ALIGNER_ENGINES = {
@@ -92,26 +100,44 @@ class ConfigManager:
         self.load()
 
     def load(self):
-        """加载配置文件"""
+        """加载配置文件
+
+        文件中的值优先，缺失的键用默认值补齐。不做合并的话，新增配置项
+        对老用户已有的 settings.json 恒为 None（该文件里根本没有这个键），
+        只能靠每个读取点自己 `or` 兜底。
+        """
         with self._lock:
-            if os.path.exists(self.config_file):
-                try:
-                    with open(self.config_file, 'r', encoding='utf-8') as f:
-                        self.config = json.load(f)
-                except (json.JSONDecodeError, IOError, UnicodeDecodeError) as e:
-                    logger.warning("Failed to load config file: %s. Using default config.", e)
-                    self.config = self._get_default_config()
-            else:
-                self.config = self._get_default_config()
+            defaults = self._get_default_config()
+            if not os.path.exists(self.config_file):
+                self.config = defaults
+                return
+
+            try:
+                with open(self.config_file, 'r', encoding='utf-8') as f:
+                    loaded = json.load(f)
+            except (json.JSONDecodeError, IOError, UnicodeDecodeError) as e:
+                logger.warning("Failed to load config file: %s. Using default config.", e)
+                self.config = defaults
+                return
+
+            if not isinstance(loaded, dict):
+                # 合法 JSON 但不是对象（如顶层是数组），后续 .get() 会崩
+                logger.warning("Config file is not a JSON object. Using default config.")
+                self.config = defaults
+                return
+
+            self.config = {**defaults, **loaded}
 
     def save(self):
         """保存配置到文件"""
         with self._lock:
+            # 必须在 try 之前绑定：否则 makedirs 抛错时 except 分支引用
+            # 未绑定的 temp_file，会把一条本该被记录的错误变成 NameError
+            temp_file = self.config_file + '.tmp'
             try:
                 directory = os.path.dirname(self.config_file) or "."
                 os.makedirs(directory, exist_ok=True)
                 # 创建临时文件，避免写入失败导致配置丢失
-                temp_file = self.config_file + '.tmp'
                 with open(temp_file, 'w', encoding='utf-8') as f:
                     json.dump(self.config, f, indent=4, ensure_ascii=False)
                 

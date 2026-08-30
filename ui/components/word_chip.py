@@ -3,8 +3,7 @@
 字卡与逐字时间轴控件 (WordChip & WordChipRow)
 用于打轴编辑器中展示逐字卡片（字符 + 时间戳），支持播放时实时平滑点亮与点击微调。
 """
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, 
-                             QScrollArea, QFrame, QInputDialog)
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QScrollArea, QFrame
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont, QCursor
 

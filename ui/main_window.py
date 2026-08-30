@@ -5,18 +5,14 @@ AutoKaraoke Refactored 主窗口 (LyricsGenApp)
 双向语法高亮、Mica/Acrylic 材质、珊瑚粉 (#F25378) 主题与全流程音频打轴工作流。
 """
 import os
-import sys
-import time
 import logging
 from multiprocessing import Process, Queue, Event
 from queue import Empty
 
 from PyQt6.QtWidgets import QFileDialog, QMessageBox, QApplication
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QIcon
+from PyQt6.QtCore import QTimer
 
-from qfluentwidgets import (FluentWindow, NavigationItemPosition, FluentIcon as FIF, 
-                            InfoBar, InfoBarPosition, setTheme, Theme)
+from qfluentwidgets import FluentWindow, NavigationItemPosition, FluentIcon as FIF, InfoBar, InfoBarPosition
 
 from config import TIMEOUT_CHECK_INTERVAL, ConfigManager
 from core.lrc_parser import LrcParser

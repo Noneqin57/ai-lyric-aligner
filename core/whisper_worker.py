@@ -304,7 +304,14 @@ def run_inference_task(args: WorkerArgs, result_queue: Queue, progress_queue: Qu
         result_queue.put(("error", "显存不足！请尝试更小的模型"))
         _model_cache.clear(force=True)
     except Exception as e:
-        if not stop_event.is_set():
+        if stop_event.is_set():
+            # 停止过程中抛出的异常同样要回一条终结消息。否则主进程的轮询
+            # 定时器永远等不到结果：子进程还活着，decide_worker_recovery
+            # 不会触发，is_running_task 保持 True 挡住下一次 start_task，
+            # UI 会一直卡在"运行中"直到重启应用。
+            logger.info("Task aborted during stop (%s)", e)
+            result_queue.put(("aborted", None))
+        else:
             logger.error(f"Error: {traceback.format_exc()}")
             result_queue.put(("error", f"错误: {str(e)}"))
     finally:

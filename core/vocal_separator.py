@@ -8,7 +8,7 @@ MSST / RoFormer 人声分离前处理器 (Vocal Separator)
 import os
 import gc
 import logging
-from typing import Optional, List, Tuple
+from typing import Optional
 from multiprocessing import Queue, Event
 
 try:

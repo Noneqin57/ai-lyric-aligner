@@ -77,3 +77,50 @@ def test_corrupt_config_falls_back_to_defaults(monkeypatch):
     manager = config_mod.ConfigManager("settings.json")
 
     assert manager.get("MODEL_DIR") == "./models"
+
+
+def test_load_fills_missing_keys_from_defaults(monkeypatch):
+    """老配置文件缺少新增键时必须由默认值补齐，否则 get() 恒为 None。"""
+    monkeypatch.setattr(config_mod.os.path, "exists", lambda p: True)
+    monkeypatch.setattr(
+        "builtins.open",
+        lambda *a, **k: io.StringIO('{"MODEL_SIZE": "small", "THEME": "light"}'),
+    )
+
+    manager = config_mod.ConfigManager("settings.json")
+
+    # 文件里有的键以文件为准
+    assert manager.get("MODEL_SIZE") == "small"
+    assert manager.get("THEME") == "light"
+    # 文件里没有的键由默认值补齐
+    assert manager.get("ALIGNER_ENGINE") == "whisper"
+    assert manager.get("ENABLE_VOCAL_SEPARATION") is False
+    assert manager.get("VOCAL_MODEL") == config_mod.DEFAULT_VOCAL_MODEL
+    assert manager.get("CALIBRATION_THRESHOLD") == 1.5
+
+
+def test_load_rejects_non_object_json(monkeypatch):
+    """合法 JSON 但顶层不是对象时回落默认值，避免后续 .get() 崩溃。"""
+    monkeypatch.setattr(config_mod.os.path, "exists", lambda p: True)
+    monkeypatch.setattr("builtins.open", lambda *a, **k: io.StringIO("[1, 2, 3]"))
+
+    manager = config_mod.ConfigManager("settings.json")
+
+    assert manager.get("MODEL_DIR") == "./models"
+
+
+def test_save_survives_makedirs_failure(monkeypatch):
+    """makedirs 抛错时 except 分支不得因 temp_file 未绑定而抛 NameError。"""
+    manager = config_mod.ConfigManager.__new__(config_mod.ConfigManager)
+    manager.config_file = "cfg/settings.json"
+    manager.config = {"MODEL_SIZE": "small"}
+    manager._lock = threading.Lock()
+
+    def _boom(path, exist_ok=False):
+        raise OSError("permission denied")
+
+    monkeypatch.setattr(config_mod.os.path, "dirname", lambda p: "cfg")
+    monkeypatch.setattr(config_mod.os, "makedirs", _boom)
+    monkeypatch.setattr(config_mod.os.path, "exists", lambda p: False)
+
+    manager.save()  # 不得抛出任何异常

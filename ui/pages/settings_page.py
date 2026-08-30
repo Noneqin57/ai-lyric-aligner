@@ -3,10 +3,8 @@
 设置页面 (SettingsPage)
 基于 QFluentWidgets Fluent Design 风格构建，提供核心识别参数、提示词、目录路径与主题外观管理。
 """
-import os
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, 
-                             QFileDialog, QScrollArea)
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QFileDialog
+from PyQt6.QtCore import pyqtSignal
 
 from qfluentwidgets import (CardWidget, PrimaryPushButton, PushButton, 
                             ComboBox, LineEdit, SpinBox, DoubleSpinBox, 

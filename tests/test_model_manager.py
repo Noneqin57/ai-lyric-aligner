@@ -2,6 +2,8 @@
 """core.model_manager 完整性校验单元测试（monkeypatch 文件系统，不落盘）。"""
 import os
 
+import pytest
+
 import core.model_manager as mm
 from core.model_manager import DownloadStopped, ModelDownloader, ModelInfo, ModelManager, ModelType
 
@@ -274,3 +276,97 @@ def test_stream_download_unknown_size_reports_indeterminate(monkeypatch):
 
     assert any(pct == -2 for pct, _msg in progress)
     assert replace_calls
+
+class TestDownloadRetryPolicy:
+    """重试次数与退避间隔必须由 MAX_DOWNLOAD_RETRIES / RETRY_BACKOFF_BASE 决定。
+
+    这两个常量曾被声明却从未被引用（循环硬编码 3 次、固定 sleep(1)），
+    调参毫无效果。以下用例锁定「常量决定真实行为」。
+    """
+
+    @staticmethod
+    def _make_downloader(monkeypatch, sleeps):
+        monkeypatch.setattr(mm.os, "makedirs", lambda *a, **k: None)
+        monkeypatch.setattr(mm.os.path, "dirname", lambda p: "fake-models")
+        monkeypatch.setattr(mm.os.path, "exists", lambda p: False)
+        monkeypatch.setattr(mm.time, "sleep", lambda s: sleeps.append(s))
+
+        model = ModelInfo(
+            name="tiny",
+            type=ModelType.ORIGINAL_WHISPER,
+            key="tiny",
+            repo_id_or_url="http://fake/tiny.pt",
+            local_path="fake-models/tiny.pt",
+        )
+        return ModelDownloader(model, None)
+
+    def test_retries_exactly_max_download_retries_times(self, monkeypatch):
+        sleeps = []
+        downloader = self._make_downloader(monkeypatch, sleeps)
+        attempts = []
+
+        def always_fail():
+            attempts.append(1)
+            raise OSError("boom")
+
+        monkeypatch.setattr(downloader, "_download_url_once", always_fail)
+
+        try:
+            downloader._download_url()
+        except OSError as e:
+            assert str(e) == "boom"
+        else:
+            raise AssertionError("expected the last error to propagate")
+
+        assert len(attempts) == mm.MAX_DOWNLOAD_RETRIES
+
+    def test_backoff_is_exponential_and_skips_final_wait(self, monkeypatch):
+        sleeps = []
+        downloader = self._make_downloader(monkeypatch, sleeps)
+        monkeypatch.setattr(
+            downloader, "_download_url_once", lambda: (_ for _ in ()).throw(OSError("boom"))
+        )
+
+        try:
+            downloader._download_url()
+        except OSError:
+            pass
+
+        # 最后一次失败后不再等待，故退避次数比尝试次数少 1
+        total = sum(sleeps)
+        expected = sum(
+            mm.RETRY_BACKOFF_BASE ** i for i in range(mm.MAX_DOWNLOAD_RETRIES - 1)
+        )
+        # 0.1s 分片累加有浮点漂移，比较到近似即可
+        assert total == pytest.approx(expected)
+
+    def test_succeeds_without_sleeping(self, monkeypatch):
+        sleeps = []
+        downloader = self._make_downloader(monkeypatch, sleeps)
+        monkeypatch.setattr(downloader, "_download_url_once", lambda: None)
+
+        downloader._download_url()
+
+        assert sleeps == []
+
+    def test_stop_during_backoff_raises_download_stopped(self, monkeypatch):
+        sleeps = []
+        downloader = self._make_downloader(monkeypatch, sleeps)
+        attempts = []
+
+        def fail_then_stop():
+            attempts.append(1)
+            downloader.stop_flag = True
+            raise OSError("boom")
+
+        monkeypatch.setattr(downloader, "_download_url_once", fail_then_stop)
+
+        try:
+            downloader._download_url()
+        except DownloadStopped:
+            pass
+        else:
+            raise AssertionError("expected DownloadStopped")
+
+        # 停止后必须立刻跳出，不得跑满 MAX_DOWNLOAD_RETRIES 次
+        assert len(attempts) == 1

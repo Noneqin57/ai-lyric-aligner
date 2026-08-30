@@ -36,6 +36,54 @@ def test_theme_manager():
     qss_light = tm.generate_stylesheet()
     assert LIGHT_THEME_TOKENS["bg_window"] in qss_light
 
+def test_theme_manager_auto_follows_system(monkeypatch):
+    """'auto' 必须跟随系统解析，不能一律当 dark。
+
+    apply_to_app() 给 QFluentWidgets 的是真正的 Theme.AUTO，若 is_dark()
+    在 auto 下恒为 True，浅色系统会出现 Fluent 控件是亮的、而波形/行高亮/
+    字卡是暗的割裂。
+    """
+    import sys
+
+    # 注意：不能用 `import ui.styles.theme_manager as tm_mod`。
+    # ui/styles/__init__.py 导出了同名单例 theme_manager，它作为 ui.styles
+    # 的属性遮蔽了子模块；Python 3.7 起 `import a.b as c` 走 getattr 优先，
+    # 拿到的会是 ThemeManager 实例而不是模块。
+    tm_mod = sys.modules["ui.styles.theme_manager"]
+
+    tm = ThemeManager(default_theme="auto")
+    assert tm.current_theme == "auto"
+
+    monkeypatch.setattr(tm_mod, "HAS_FLUENT", True)
+
+    monkeypatch.setattr(tm_mod, "isDarkTheme", lambda: False, raising=False)
+    assert tm.is_dark() is False
+    assert tm.get_tokens() is LIGHT_THEME_TOKENS
+
+    monkeypatch.setattr(tm_mod, "isDarkTheme", lambda: True, raising=False)
+    assert tm.is_dark() is True
+    assert tm.get_tokens() is DARK_THEME_TOKENS
+
+    # 没有 qfluentwidgets 时无从判断系统色，退回 dark
+    monkeypatch.setattr(tm_mod, "HAS_FLUENT", False)
+    assert tm.is_dark() is True
+
+
+def test_fluent_theme_engine_is_wired():
+    """qfluentwidgets 可用时 HAS_FLUENT 必须为 True。
+
+    回归保护：曾因 import 了库里根本不存在的 setCustomThemeColor 而恒抛
+    ImportError，HAS_FLUENT 恒为 False，apply_to_app() 里的 setThemeColor /
+    setTheme 从未执行——主题只靠 QSS 那一层生效，Fluent 控件不跟随。
+    """
+    import sys
+
+    pytest.importorskip("qfluentwidgets")
+    tm_mod = sys.modules["ui.styles.theme_manager"]
+
+    assert tm_mod.HAS_FLUENT is True
+
+
 def test_word_timestamp_undo_redo():
     history = []
     

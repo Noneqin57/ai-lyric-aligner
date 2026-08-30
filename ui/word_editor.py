@@ -5,15 +5,12 @@
 单句循环播放、Undo/Redo 历史记录与全键盘快捷打轴。
 """
 import re
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, 
-                             QTableWidget, QTableWidgetItem, QAbstractItemView)
+from PyQt6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel
 from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer, QAudioOutput
-from PyQt6.QtGui import QUndoStack, QColor, QFont, QKeyEvent
+from PyQt6.QtGui import QUndoStack, QKeyEvent
 
-from qfluentwidgets import (CardWidget, PrimaryPushButton, PushButton, 
-                            SwitchButton, ComboBox, FluentIcon as FIF, 
-                            TitleLabel, CaptionLabel, StrongBodyLabel, InfoBar, InfoBarPosition)
+from qfluentwidgets import CardWidget, PrimaryPushButton, PushButton, SwitchButton, ComboBox, FluentIcon as FIF, CaptionLabel, StrongBodyLabel
 
 from utils.time_utils import format_ms, parse_time_tag
 from ui.components.clickable_slider import ClickableSlider

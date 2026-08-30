@@ -229,7 +229,7 @@ class ModelDownloader:
         os.makedirs(os.path.dirname(dest), exist_ok=True)
 
         last_error = None
-        for attempt in range(1, 4):
+        for attempt in range(1, MAX_DOWNLOAD_RETRIES + 1):
             if self.stop_flag:
                 break
             try:
@@ -237,21 +237,48 @@ class ModelDownloader:
                 return
             except Exception as e:
                 last_error = e
-                logger.warning("Model download attempt %d/3 failed: %s", attempt, e)
+                logger.warning(
+                    "Model download attempt %d/%d failed: %s",
+                    attempt, MAX_DOWNLOAD_RETRIES, e,
+                )
                 if self.callback:
-                    self.callback(0, f"Retry {attempt}/3: {e}")
-                time.sleep(1)
+                    self.callback(0, f"Retry {attempt}/{MAX_DOWNLOAD_RETRIES}: {e}")
+                # 最后一次失败后无需再等待，直接进入清理
+                if attempt < MAX_DOWNLOAD_RETRIES:
+                    # 指数退避 1/2/4/8s：模型动辄数百 MB，固定 1s 重试对
+                    # 网络抖动几乎没有缓解作用。退避期间保持对停止标志的响应，
+                    # 否则用户点了暂停最长要干等 8 秒。
+                    if not self._sleep_interruptible(RETRY_BACKOFF_BASE ** (attempt - 1)):
+                        break
 
         if self.stop_flag:
             # 只清理未完成的 .part；保留 dest 处已存在的完整模型，避免误删
             self._remove_part_file(dest)
             raise DownloadStopped("已暂停")
 
-        # 3 次失败后清理残留的 .part 临时文件（同样保留已存在的完整旧模型）
+        # 重试耗尽后清理残留的 .part 临时文件（同样保留已存在的完整旧模型）
         self._remove_part_file(dest)
 
-        logger.error("Model download failed after 3 attempts: %s", last_error)
+        logger.error(
+            "Model download failed after %d attempts: %s", MAX_DOWNLOAD_RETRIES, last_error
+        )
         raise last_error if last_error else Exception("Download failed")
+
+    def _sleep_interruptible(self, seconds: float, tick: float = 0.1) -> bool:
+        """退避等待，期间轮询停止标志。
+
+        Returns:
+            True  —— 正常等满
+            False —— 等待途中用户点了停止
+        """
+        remaining = float(seconds)
+        while remaining > 0:
+            if self.stop_flag:
+                return False
+            nap = tick if remaining > tick else remaining
+            time.sleep(nap)
+            remaining -= nap
+        return not self.stop_flag
 
     @staticmethod
     def _remove_part_file(dest: str):

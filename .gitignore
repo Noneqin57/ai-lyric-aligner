@@ -24,9 +24,13 @@ models/
 
 # Downloaded test data (large copyrighted audio files)
 testdata/
+# 批量回归用的本地音频，以及 select_test_songs.py 生成的歌曲清单（含私人音乐库路径）
+music/
+test_songs.txt
 
 # User-specific configuration files (not config.py - that's source code)
-settings.json
+# 必须锚定到仓库根：不带前导 / 会连 .claude/settings.json 一起忽略掉
+/settings.json
 
 # Temporary files
 *.tmp
@@ -39,10 +43,10 @@ LRC/
 dist/
 output/
 tools/
+scratch/
 
 # Python testing / packaging
 .pytest_cache/
 htmlcov/
 .coverage
 *.egg-info/
-AGENTS.md

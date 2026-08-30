@@ -8,16 +8,11 @@ import os
 import sys
 import ctypes
 import ctypes.util
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, 
-                             QTextEdit, QSplitter, QFileDialog)
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QTextEdit, QSplitter, QFileDialog
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QDragEnterEvent, QDropEvent
 
-from qfluentwidgets import (CardWidget, PrimaryPushButton, PushButton, 
-                            TransparentPushButton, ComboBox, DoubleSpinBox, 
-                            SwitchButton, ProgressBar, FluentIcon as FIF,
-                            TitleLabel, SubtitleLabel, BodyLabel, CaptionLabel, 
-                            StrongBodyLabel, InfoBadge, InfoBar, InfoBarPosition, IconWidget)
+from qfluentwidgets import CardWidget, PrimaryPushButton, PushButton, TransparentPushButton, ComboBox, DoubleSpinBox, SwitchButton, ProgressBar, FluentIcon as FIF, TitleLabel, BodyLabel, CaptionLabel, StrongBodyLabel, InfoBadge, InfoBar, InfoBarPosition, IconWidget
 
 from config import LANGUAGES, ALIGNER_ENGINES, VOCAL_MODELS, DEFAULT_VOCAL_MODEL, ConfigManager
 from core.lrc_parser import LrcParser

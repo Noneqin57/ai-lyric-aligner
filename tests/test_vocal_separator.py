@@ -2,13 +2,9 @@
 """core.vocal_separator 轻量单元测试（不依赖实际 GPU 推理，纯 CPU 快速执行）。"""
 import os
 import pytest
-from multiprocessing import Event, Queue
+from multiprocessing import Event
 
-from core.vocal_separator import (
-    VocalSeparator,
-    resolve_model_filename,
-    MODEL_ALIASES
-)
+from core.vocal_separator import VocalSeparator, resolve_model_filename
 
 
 def test_resolve_model_filename():

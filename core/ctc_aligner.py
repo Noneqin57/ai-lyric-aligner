@@ -5,11 +5,11 @@ CTC 歌声与歌词强制对齐引擎 (CTC Forced Aligner).
 基于 TorchAudio MMS_FA (Meta Multilingual Forced Aligner) 模型与 Viterbi Trellis 动态规划，
 专用于歌声长拖音、重颤音与高精度逐字打轴。
 """
-import os
 import re
 import gc
-import math
 from typing import Any, Dict, List, Optional, Tuple
+
+from config import WORD_TOKEN_PATTERN
 
 try:
     import torch
@@ -138,7 +138,7 @@ def split_text_into_phonetic_units(text: str) -> List[Tuple[str, str]]:
 
     # 中文 / 英文模式
     tokens = []
-    pattern = re.finditer(r"([a-zA-Z0-9']+|[\u4e00-\u9fa5\u3040-\u309f\u30a0-\u30ff])", text)
+    pattern = WORD_TOKEN_PATTERN.finditer(text)
     for match in pattern:
         token_str = match.group()
         # 判断是否为汉字

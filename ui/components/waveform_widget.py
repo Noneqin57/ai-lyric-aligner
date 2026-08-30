@@ -7,7 +7,7 @@ from typing import Optional, List, Tuple
 import numpy as np
 from PyQt6.QtWidgets import QWidget, QToolTip
 from PyQt6.QtCore import Qt, pyqtSignal, QRectF, QPointF
-from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QMouseEvent, QLinearGradient, QPolygonF
+from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QMouseEvent, QPolygonF
 
 from utils.time_utils import format_ms
 from utils.waveform_extractor import extract_waveform_peaks
